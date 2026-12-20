@@ -2,24 +2,14 @@
   "name": "Операция: Ёлка 3D",
   "short_name": "Ёлка 3D",
   "description": "Новогодняя 3D-игра для Миши: наряди ёлку всей семьёй и спаси игрушки от котов!",
-  "start_url": "/elka3d/",
-  "scope": "/elka3d/",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "orientation": "landscape",
   "background_color": "#0b1120",
   "theme_color": "#0b1120",
   "icons": [
-    {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    }
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }
