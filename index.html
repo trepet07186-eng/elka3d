@@ -51,7 +51,7 @@
 </head>
 <body>
 <div id="hud-left">
-  <div class="pill">🎄 <span id="prog-t">0 / 24</span></div>
+  <div class="pill">🎄 <span id="prog-t">0 / 40</span></div>
   <div class="pill" style="border-color:rgba(56,189,248,0.75);">👤 <span id="role-t">Миша</span></div>
   <div class="pill" style="border-color:rgba(74,222,128,0.75);">⭐ <span id="scr-t">0</span></div>
   <button id="mus-btn" onclick="toggleWinterMusic()">🎵</button>
@@ -66,8 +66,11 @@
     <button class="toy-opt" onclick="pickToy('icicle', '🧊', this)">🧊<span>Сосулька</span></button>
     <button class="toy-opt" onclick="pickToy('bell', '🔔', this)">🔔<span>Звонок</span></button>
     <button class="toy-opt" onclick="pickToy('snowman', '⛄', this)">⛄<span>Снеговик</span></button>
+    <button class="toy-opt" onclick="pickToy('nutcracker', '💂', this)">💂<span>Щелкунчик</span></button>
+    <button class="toy-opt" onclick="pickToy('bear', '🧸', this)">🧸<span>Мишка</span></button>
+    <button class="toy-opt" onclick="pickToy('ginger', '🍪', this)">🍪<span>Пряник</span></button>
     <button class="toy-opt" onclick="pickToy('cone', '🤎', this)">🤎<span>Шишка</span></button>
-    <button class="toy-opt" onclick="pickToy('tinsel', '🎀', this)">🎀<span>Бант</span></button>
+    <button class="toy-opt" onclick="pickToy('tinsel', '🎀', this)">🎀<span>Бантик</span></button>
     <button class="toy-opt" onclick="pickToy('star', '🌟', this)">🌟<span>Звезда</span></button>
   </div>
 </div>
@@ -86,7 +89,7 @@
 </div>
 <script>
 let selectedRole = 'boy', selectedToyType = 'ball_red', score = 0, hungToys = new Array(), starPlaced = false, audioCtx = null;
-const TARGET_TOYS = 24;
+const TARGET_TOYS = 40;
 
 let tipHideTimer = null;
 function showTip(msg) {}
@@ -768,74 +771,160 @@ let fallenToys = new Array();
 let camAngle = 0.35, camHeight = 3.8, camDist = 7.8, isDragging = false, lastX = 0, downX = 0, downY = 0;
 const raycaster = new THREE.Raycaster(), pointerNDC = new THREE.Vector2();
 
+function makePaintedBallTex(theme) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(90, 80, 15, 128, 128, 130);
+  if (theme === 'gold') {
+    grad.addColorStop(0, '#fffbeb'); grad.addColorStop(0.45, '#ffd700'); grad.addColorStop(1, '#d97706');
+  } else if (theme === 'blue') {
+    grad.addColorStop(0, '#7dd3fc'); grad.addColorStop(0.45, '#1d4ed8'); grad.addColorStop(1, '#172554');
+  } else {
+    grad.addColorStop(0, '#fca5a5'); grad.addColorStop(0.45, '#dc2626'); grad.addColorStop(1, '#7f1d1d');
+  }
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(0, 128); ctx.lineTo(256, 128); ctx.stroke();
+
+  if (theme === 'red') {
+    ctx.fillStyle = '#fef3c7'; ctx.fillRect(72, 118, 44, 36);
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath(); ctx.moveTo(66, 118); ctx.lineTo(94, 92); ctx.lineTo(122, 118); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(86, 126, 16, 16);
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath(); ctx.moveTo(155, 154); ctx.lineTo(175, 102); ctx.lineTo(195, 154); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    for (let s = 0; s < 24; s++) {
+      ctx.beginPath(); ctx.arc((s * 53) % 256, (s * 37) % 256, 3, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (theme === 'gold') {
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    new Array([64, 95], [192, 95], [128, 168]).forEach(([sx, sy]) => {
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 4;
+        ctx.beginPath(); ctx.moveTo(sx - Math.cos(a) * 18, sy - Math.sin(a) * 18);
+        ctx.lineTo(sx + Math.cos(a) * 18, sy + Math.sin(a) * 18); ctx.stroke();
+      }
+    });
+  } else {
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(96, 106, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1d4ed8';
+    ctx.beginPath(); ctx.arc(105, 100, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fef9c3';
+    new Array([160, 92], [185, 145], [70, 162], [140, 165]).forEach(([zx, zy]) => {
+      ctx.beginPath(); ctx.arc(zx, zy, 4, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+const texBallRed  = makePaintedBallTex('red');
+const texBallGold = makePaintedBallTex('gold');
+const texBallBlue = makePaintedBallTex('blue');
+
 function createOrnamentMesh(type) {
   const g = new THREE.Group();
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.18 });
-  const stringMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6), goldMat);
-  stringMesh.position.y = 0.22;
+  const trueGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xd97706, emissiveIntensity: 0.28, metalness: 0.72, roughness: 0.16 });
+  const silverMat   = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.85, roughness: 0.15 });
 
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.055, 12), trueGoldMat); cap.position.y = 0.22; g.add(cap);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.007, 6, 12), trueGoldMat); ring.position.y = 0.26; g.add(ring);
+
+  if (type === 'ball_red' || type === 'ball_gold' || type === 'ball_blue') {
+    const tex = type === 'ball_gold' ? texBallGold : (type === 'ball_blue' ? texBallBlue : texBallRed);
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex, color: 0xffffff,
+      emissive: type === 'ball_gold' ? 0xf59e0b : 0x000000,
+      emissiveIntensity: type === 'ball_gold' ? 0.22 : 0,
+      metalness: type === 'ball_gold' ? 0.45 : 0.28, roughness: 0.18
+    });
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.20, 24, 20), mat); sphere.castShadow = true; g.add(sphere);
+  } else if (type === 'icicle') {
+    const iceMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.08, transparent: true, opacity: 0.9 });
+    const topCone = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.12, 12), iceMat); topCone.position.y = 0.14; g.add(topCone);
+    const botCone = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.44, 12), iceMat); botCone.rotation.x = Math.PI; botCone.position.y = -0.14; g.add(botCone);
+  } else if (type === 'bell') {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.18, 0.24, 18), trueGoldMat); body.position.y = 0.04; g.add(body);
+    const rim  = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 8, 18), trueGoldMat); rim.rotation.x = Math.PI / 2; rim.position.y = -0.08; g.add(rim);
+    const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), trueGoldMat); clapper.position.y = -0.11; g.add(clapper);
+    const bow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.05), new THREE.MeshStandardMaterial({ color: 0xdc2626 })); bow.position.set(0, 0.17, 0.03); g.add(bow);
+  } else if (type === 'snowman') {
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 14), snowMat); b1.position.y = -0.09; g.add(b1);
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 14), snowMat); b2.position.y = 0.07; g.add(b2);
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.022, 6, 14), new THREE.MeshStandardMaterial({ color: 0xdc2626 })); scarf.rotation.x = Math.PI / 2; scarf.position.y = 0.00; g.add(scarf);
+    const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.09, 8), new THREE.MeshStandardMaterial({ color: 0xf97316 })); carrot.rotation.x = Math.PI / 2; carrot.position.set(0, 0.07, 0.13); g.add(carrot);
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.09, 12), new THREE.MeshStandardMaterial({ color: 0x2563eb })); hat.position.y = 0.18; g.add(hat);
+  } else if (type === 'nutcracker') {
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
+    const blkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 });
+    const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.15, 10), blkMat); legs.position.y = -0.14; g.add(legs);
+    const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.18, 12), redMat); coat.position.y = 0.01; g.add(coat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), skinMat); head.position.y = 0.14; g.add(head);
+    const beard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.03), silverMat); beard.position.set(0, 0.10, 0.07); g.add(beard);
+    const shako = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.11, 12), blkMat); shako.position.y = 0.23; g.add(shako);
+  } else if (type === 'bear') {
+    const furMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.75 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12), furMat); body.position.y = -0.06; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), furMat); head.position.y = 0.11; g.add(head);
+    new Array(-0.075, 0.075).forEach(ex => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), furMat); ear.position.set(ex, 0.19, 0); g.add(ear);
+      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), furMat); paw.position.set(ex * 1.4, -0.04, 0.06); g.add(paw);
+    });
+    const bow = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.035, 0.03), new THREE.MeshStandardMaterial({ color: 0xdc2626 })); bow.position.set(0, 0.02, 0.10); g.add(bow);
+  } else if (type === 'ginger') {
+    const cookMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.65 });
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.05), cookMat); torso.position.y = -0.02; g.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), cookMat); head.scale.set(1, 1, 0.6); head.position.y = 0.12; g.add(head);
+    const arms = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 0.045), cookMat); arms.position.y = 0.03; g.add(arms);
+    new Array(-0.045, 0.045).forEach(lx => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.12, 0.048), cookMat); leg.position.set(lx, -0.15, 0); g.add(leg);
+    });
+    new Array(0.02, -0.04).forEach((by, bi) => {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), new THREE.MeshBasicMaterial({ color: bi === 0 ? 0xef4444 : 0x22c55e }));
+      btn.position.set(0, by, 0.032); g.add(btn);
+    });
+  } else if (type === 'cone') {
+    const coneMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 });
+    for (let layer = 0; layer < 4; layer++) {
+      const rLayer = 0.095 - layer * 0.018;
+      const tier = new THREE.Mesh(new THREE.ConeGeometry(rLayer, 0.09, 9), coneMat);
+      tier.position.y = 0.08 - layer * 0.055; g.add(tier);
+    }
+  } else if (type === 'tinsel') {
+    const bowMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.2, roughness: 0.35 });
+    const lWing = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.13, 6), bowMat); lWing.rotation.z = -Math.PI / 2; lWing.position.set(-0.06, 0.05, 0); g.add(lWing);
+    const rWing = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.13, 6), bowMat); rWing.rotation.z =  Math.PI / 2; rWing.position.set( 0.06, 0.05, 0); g.add(rWing);
+    const knot  = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), trueGoldMat); knot.position.set(0, 0.05, 0.02); g.add(knot);
+    const ribL  = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.015), bowMat); ribL.position.set(-0.03, -0.05, 0); ribL.rotation.z = -0.2; g.add(ribL);
+    const ribR  = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.16, 0.015), bowMat); ribR.position.set( 0.03, -0.05, 0); ribR.rotation.z =  0.2; g.add(ribR);
+  } else {
+    cap.visible = false; ring.visible = false;
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = (i % 2 === 0) ? 0.34 : 0.14;
+      const a = (i * Math.PI) / 5 + Math.PI / 2;
+      if (i === 0) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    starShape.closePath();
+    const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02 });
+    starGeo.center();
+    const starMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xf59e0b, emissiveIntensity: 0.75, metalness: 0.65, roughness: 0.15 });
+    const starMesh = new THREE.Mesh(starGeo, starMat);
+    g.add(starMesh);
+  }
   if (type === 'star') {
-    const sMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.85, metalness: 0.75, roughness: 0.15 });
-    for (let k = 0; k < 5; k++) {
-      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.48, 6), sMat);
-      const ang = (k / 5) * Math.PI * 2;
-      ray.position.set(Math.sin(ang) * 0.22, Math.cos(ang) * 0.22, 0);
-      ray.rotation.z = -ang;
-      g.add(ray);
-    }
-    const coreGem = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.8 }));
-    g.add(coreGem);
-    return g;
+    g.scale.set(0.78, 0.78, 0.78);
+  } else if (type === 'ball_red' || type === 'ball_gold' || type === 'ball_blue') {
+    const ballSizes = new Array(0.62, 0.50, 0.39);
+    const bs = ballSizes[Math.floor(Math.random() * ballSizes.length)];
+    g.scale.set(bs, bs, bs);
+  } else {
+    g.scale.set(0.56, 0.56, 0.56);
   }
-
-  g.add(stringMesh);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.06, 12), goldMat);
-  cap.position.y = 0.15;
-  g.add(cap);
-
-  if (type === 'icicle') {
-    const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.1 });
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.44, 10), iceMat);
-    body.rotation.x = Math.PI; body.position.y = -0.07; g.add(body);
-    return g;
-  }
-  if (type === 'bell') {
-    const bell = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.26, 16, 1, true), goldMat);
-    bell.position.y = 0.01; g.add(bell);
-    const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
-    clapper.position.y = -0.11; g.add(clapper);
-    return g;
-  }
-  if (type === 'snowman') {
-    const wMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
-    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), wMat); b1.position.y = -0.06; g.add(b1);
-    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), wMat); b2.position.y = 0.08; g.add(b2);
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 6, 12), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
-    scarf.rotation.x = Math.PI / 2; scarf.position.y = 0.02; g.add(scarf);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.08, 6), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
-    nose.rotation.x = Math.PI / 2; nose.position.set(0, 0.08, 0.11); g.add(nose);
-    return g;
-  }
-  if (type === 'cone') {
-    const cMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
-    for (let r = 0; r < 3; r++) {
-      const layer = new THREE.Mesh(new THREE.ConeGeometry(0.13 - r * 0.02, 0.16, 8), cMat);
-      layer.rotation.x = Math.PI; layer.position.y = 0.06 - r * 0.08; g.add(layer);
-    }
-    return g;
-  }
-  if (type === 'tinsel') {
-    const bowMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.35 });
-    const lWing = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.20, 6), bowMat); lWing.rotation.z = -Math.PI / 2; lWing.position.set(-0.10, 0.04, 0); g.add(lWing);
-    const rWing = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.20, 6), bowMat); rWing.rotation.z =  Math.PI / 2; rWing.position.set( 0.10, 0.04, 0); g.add(rWing);
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), goldMat); knot.position.y = 0.04; g.add(knot);
-    return g;
-  }
-
-  // Детализированный стеклянный шар с узором и зеркальным бликом
-  const col = type === 'ball_gold' ? 0xfacc15 : (type === 'ball_blue' ? 0x38bdf8 : 0xef4444);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.175, 20, 16), new THREE.MeshStandardMaterial({ color: col, map: ballPatternTex, metalness: 0.55, roughness: 0.14 }));
-  ball.castShadow = true; g.add(ball);
   return g;
 }
 
@@ -1166,23 +1255,56 @@ function triggerHolidayFinale() {
   setTimeout(() => { document.getElementById('finale-modal').style.display = 'flex'; }, 1800);
 }
 
+function resetPersonPose(m) {
+  if (!m) return;
+  m.position.y = 0;
+  m.rotation.x = 0; m.rotation.z = 0;
+  if (m.userData) {
+    if (m.userData.armL) m.userData.armL.rotation.set(0, 0, 0.08);
+    if (m.userData.armR) m.userData.armR.rotation.set(0, 0, -0.08);
+    if (m.userData.legL) m.userData.legL.rotation.set(0, 0, 0);
+    if (m.userData.legR) m.userData.legR.rotation.set(0, 0, 0);
+  }
+}
+
 function restartTreeParty() {
   finaleActive = false;
   starPlaced = false;
-  fairyGuests.forEach(fg => fg.visible = false);
+  pendingOrnamentPoint = null;
+  pendingCatchCat = null;
   score = 0;
   warmLight.intensity = 1.4;
   treeGlow.intensity = 0.9;
   document.getElementById('finale-modal').style.display = 'none';
-  hungToys.forEach(h => treeGroup.remove(h.mesh));
+  if (typeof fairyGuests !== 'undefined') {
+    fairyGuests.forEach(fg => { fg.visible = false; resetPersonPose(fg); });
+  }
+  hungToys.forEach(h => {
+    treeGroup.remove(h.mesh);
+    scene.remove(h.mesh);
+  });
   hungToys = new Array();
   fallenToys.forEach(f => scene.remove(f.mesh));
   fallenToys = new Array();
   confettiList.forEach(c => scene.remove(c.mesh));
   confettiList = new Array();
+  resetPersonPose(kidMesh);
+  kidMesh.position.set(0, 0, 3.8);
+  kidTargetPos.set(0, 0, 3.8);
+  familyHelpers.forEach(fh => {
+    resetPersonPose(fh.mesh);
+    fh.mode = 'idle';
+    fh.timer = 180 + Math.floor(Math.random() * 200);
+    fh.mesh.position.set(fh.hx, 0, fh.hz);
+    fh.mesh.rotation.y = Math.atan2(-fh.hx, -fh.hz);
+  });
+  catsList.forEach((c, idx) => {
+    c.mode = 'prowl'; c.playToy = null; c.timer = 350 + idx * 150;
+    c.mesh.position.set(idx === 0 ? -4.8 : 4.8, 0, 3.7);
+    c.mesh.rotation.set(0, 0, 0);
+  });
   document.getElementById('prog-t').textContent = '0 / ' + TARGET_TOYS;
   document.getElementById('scr-t').textContent = '0';
-  showTip('Выбери игрушку внизу и нажми на ветку ёлки (свайп — крутить ёлку)');
 }
 
 function updateHolidayFinale() {
@@ -1440,7 +1562,7 @@ function updateKidAndCats() {
     const fh = familyHelpers[i];
     const u = fh.mesh.userData;
     if (fh.mode === 'idle') {
-      u.legL.rotation.x = 0; u.legR.rotation.x = 0; u.armR.rotation.x = 0;
+      u.legL.rotation.x *= 0.8; u.legR.rotation.x *= 0.8; u.legL.rotation.z *= 0.8; u.legR.rotation.z *= 0.8; u.armR.rotation.x *= 0.8; u.armR.rotation.z = -0.08; if (u.armL) { u.armL.rotation.x *= 0.8; u.armL.rotation.z = 0.08; } fh.mesh.position.y *= 0.8;
       if (--fh.timer <= 0 && hungToys.length < TARGET_TOYS - 1) {
         const ang = Math.random() * Math.PI * 2;
         fh.tx = Math.sin(ang) * 2.75;
@@ -1454,7 +1576,7 @@ function updateKidAndCats() {
       } else {
         fh.mesh.rotation.y = Math.atan2(-fh.mesh.position.x, -fh.mesh.position.z);
         u.armR.rotation.x = -2.1;
-        const helperTypes = new Array('ball_red', 'ball_gold', 'ball_blue', 'bell', 'tinsel');
+        const helperTypes = new Array('ball_red', 'ball_gold', 'ball_blue', 'bell', 'nutcracker', 'bear', 'ginger', 'cone', 'tinsel', 'icicle', 'snowman');
         const hType = helperTypes[(i + hungToys.length) % helperTypes.length];
         const orn = createOrnamentMesh(hType);
         const hY = 1.6 + Math.random() * 2.1;
@@ -1547,7 +1669,7 @@ animate();
 </div>
 <script>
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-  navigator.serviceWorker.register('./sw.js?v=5').then(function(r){ r.update(); }).catch(function(){});
+  navigator.serviceWorker.register('./sw.js?v=6').then(function(r){ r.update(); }).catch(function(){});
 }
 </script>
 </body>
