@@ -1,15 +1,26 @@
 {
+  "id": "https://github.io",
   "name": "Операция: Ёлка 3D",
   "short_name": "Ёлка 3D",
   "description": "Новогодняя 3D-игра: наряди пушистую ёлку всей семьёй!",
-  "start_url": "https://github.io",
-  "scope": "https://github.io",
-  "display": "fullscreen",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
   "orientation": "landscape",
   "background_color": "#0b1120",
   "theme_color": "#0b1120",
   "icons": [
-    { "src": "https://github.io", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "https://github.io", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
   ]
 }
