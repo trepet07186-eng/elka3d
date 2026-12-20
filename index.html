@@ -27,7 +27,17 @@
   .role-row { display: flex; gap: 14px; justify-content: center; margin: 18px 0 22px; }
   .role-card { flex: 1; background: #1e293b; border: 3px solid #475569; border-radius: 18px; padding: 14px; cursor: pointer; }
   .role-card.active { border-color: #facc15; background: #0369a1; }
-  #tip-box { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.85); border: 1px solid #38bdf8; border-radius: 12px; padding: 6px 14px; font-size: 14px; font-weight: 700; color: #fde047; z-index: 14; pointer-events: none; }
+  #tip-box { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.85); border: 1px solid #38bdf8; border-radius: 12px; padding: 6px 14px; font-size: 14px; font-weight: 700; color: #fde047; z-index: 14; pointer-events: none; transition: opacity 0.35s; }
+  @media (max-height: 520px), (max-width: 920px) {
+    #hud { top: 6px; left: 8px; right: 8px; gap: 6px; }
+    .pill { padding: 4px 10px; font-size: 13px; border-width: 1.5px; border-radius: 11px; }
+    #mus-btn { padding: 4px 9px !important; font-size: 12px !important; border-width: 1.5px !important; border-radius: 11px !important; }
+    #tip-box { top: 40px; padding: 3px 10px; font-size: 11px; max-width: 86vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #toy-bar { bottom: 6px; padding: 5px 8px !important; gap: 5px !important; border-radius: 14px; border-width: 1.5px; }
+    .toy-btn { min-width: 44px; padding: 5px 7px; font-size: 19px; border-radius: 10px; border-width: 1.5px; }
+    .toy-btn span { display: none; }
+    .toy-btn.active { transform: translateY(-2px); }
+  }
 </style>
 <script>
 
@@ -75,6 +85,16 @@
 <script>
 let selectedRole = 'boy', selectedToyType = 'ball_red', score = 0, hungToys = new Array(), starPlaced = false, audioCtx = null;
 const TARGET_TOYS = 24;
+
+let tipHideTimer = null;
+function showTip(msg) {
+  const tb = document.getElementById('tip-box'));
+  if (!tb) return;
+  tb.textContent = msg;
+  tb.style.opacity = '1';
+  if (tipHideTimer) clearTimeout(tipHideTimer);
+  tipHideTimer = setTimeout(() => { tb.style.opacity = '0'; }, 2800);
+}
 
 function chooseRole(r) {
   selectedRole = r;
@@ -825,7 +845,7 @@ function hangOrnamentAt(point) {
     treeGroup.add(starM);
     hungToys.push({ mesh: starM, phase: 0, isStar: true });
     score += 100; playChime(880); playChime(1046.5);
-    document.getElementById('tip-box').textContent = '🌟 УРА! Звезда на макушке! Ёлка сияет!';
+    showTip('🌟 УРА! Звезда на макушке! Ёлка сияет!');
   } else {
     const orn = createOrnamentMesh(selectedToyType);
     const outDir = new THREE.Vector3(point.x, 0, point.z).normalize();
@@ -839,7 +859,7 @@ function hangOrnamentAt(point) {
   if (starPlaced && hungToys.length >= TARGET_TOYS) {
     triggerHolidayFinale();
   } else if (starPlaced) {
-    document.getElementById('tip-box').textContent = '🌟 Звезда сияет! Повесь ещё ' + (TARGET_TOYS - hungToys.length) + ' игрушек до хоровода!';
+    showTip('🌟 Звезда сияет! Повесь ещё ' + (TARGET_TOYS - hungToys.length) + ' игрушек до хоровода!');
   }
 }
 
@@ -1138,7 +1158,7 @@ function triggerHolidayFinale() {
   musicPauseTicks = 0;
   warmLight.intensity = 0.55; // приглушаем верхний свет, чтобы ёлка сияла ярче!
   treeGlow.intensity = 2.4;
-  document.getElementById('tip-box').textContent = '🎉 УРА! Вся семья водит новогодний хоровод вокруг нарядной ёлки!';
+  showTip('🎉 УРА! Вся семья водит новогодний хоровод вокруг нарядной ёлки!');
   document.getElementById('fin-sub').textContent = 'Наряжено игрушек: ' + hungToys.length + ' • Очки праздника: ' + score;
   setTimeout(() => { document.getElementById('finale-modal').style.display = 'flex'; }, 1800);
 }
@@ -1159,7 +1179,7 @@ function restartTreeParty() {
   confettiList = new Array();
   document.getElementById('prog-t').textContent = '0 / ' + TARGET_TOYS;
   document.getElementById('scr-t').textContent = '0';
-  document.getElementById('tip-box').textContent = 'Выбери игрушку внизу и нажми на ветку ёлки (свайп — крутить ёлку)';
+  showTip('Выбери игрушку внизу и нажми на ветку ёлки (свайп — крутить ёлку)');
 }
 
 function updateHolidayFinale() {
@@ -1244,7 +1264,7 @@ function updateKidAndCats() {
           fallenToys = fallenToys.filter(x => x !== fObj);
           score += 50; playChime(783.99);
           document.getElementById('scr-t').textContent = score;
-          document.getElementById('tip-box').textContent = '🎉 Подобрал игрушку с пола! +50 очков!';
+          showTip('🎉 Подобрал игрушку с пола! +50 очков!');
         }
       } else {
         const cat = pendingCatchCat;
@@ -1254,10 +1274,10 @@ function updateKidAndCats() {
           cat.playToy = null;
           score += 50; playChime(783.99);
           document.getElementById('scr-t').textContent = score;
-          document.getElementById('tip-box').textContent = '🎉 Добежал и отобрал игрушку у ' + cat.name + '! +50 очков!';
+          showTip('🎉 Добежал и отобрал игрушку у ' + cat.name + '! +50 очков!');
         } else {
           playChime(380);
-          document.getElementById('tip-box').textContent = '🐱 ' + cat.name + ' отбежал от ёлки!';
+          showTip('🐱 ' + cat.name + ' отбежал от ёлки!');
         }
         cat.mode = 'prowl'; cat.timer = 560;
       }
@@ -1355,7 +1375,7 @@ function updateKidAndCats() {
         fallenToys.push(fItem);
 
         playChime(240);
-        document.getElementById('tip-box').textContent = '😼 ' + c.name + ' сбил игрушку и играет с ней! Нажми на кота или шар, чтобы отобрать!';
+        showTip('😼 ' + c.name + ' сбил игрушку и играет с ней! Нажми на кота или шар, чтобы отобрать!');
         c.mode = 'play_toy';
         c.playToy = fItem;
         c.playTimer = 1100;
@@ -1392,7 +1412,7 @@ function updateKidAndCats() {
       milaDog.userData.carryingToy = null;
       score += 40; playChime(659.25);
       document.getElementById('scr-t').textContent = score;
-      document.getElementById('tip-box').textContent = '🐶 Умница Мила спасла игрушку и принесла тебе! +40';
+      showTip('🐶 Умница Мила спасла игрушку и принесла тебе! +40');
     }
   } else if (fallenToys.length > 0 && (--fallenToys[0].dogWait <= 0)) {
     const targetF = fallenToys[0];
@@ -1443,7 +1463,7 @@ function updateKidAndCats() {
         score += 20;
         document.getElementById('prog-t').textContent = hungToys.length + ' / ' + TARGET_TOYS;
         document.getElementById('scr-t').textContent = score;
-        document.getElementById('tip-box').textContent = '🎄 ' + fh.name + ' помог(ла) повесить игрушку на ёлку!';
+        showTip('🎄 ' + fh.name + ' помог(ла) повесить игрушку на ёлку!');
         playChime(659.25);
         fh.mode = 'to_home';
       }
@@ -1478,9 +1498,11 @@ function updateKidAndCats() {
 function onWindowResize() {
   const w = window.innerWidth, h = window.innerHeight;
   camera.aspect = w / h;
+  camDist = (camera.aspect > 1.75 && h < 520) ? 9.4 : 7.8;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
 }
+onWindowResize();
 window.addEventListener('resize', onWindowResize);
 window.addEventListener('orientationchange', () => setTimeout(onWindowResize, 200));
 
@@ -1522,7 +1544,7 @@ animate();
 </div>
 <script>
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-  navigator.serviceWorker.register('./sw.js?v=2').then(function(r){ r.update(); }).catch(function(){});
+  navigator.serviceWorker.register('./sw.js?v=3').then(function(r){ r.update(); }).catch(function(){});
 }
 </script>
 </body>
